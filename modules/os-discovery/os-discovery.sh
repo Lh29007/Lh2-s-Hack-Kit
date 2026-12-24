@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # LH2's Hack Kit - OS Discovery
-# Version: 0.1.0
+# Version: 0.1.1
 # Scope: IPv4 private subnet of the connected Wi-Fi only.
 
 set -u
@@ -14,7 +14,7 @@ RESET='\033[0m'
 banner() {
     printf '%b\n' "${CYAN}"
     printf '  LH2\047s HACK KIT\n'
-    printf '  OS DISCOVERY v0.1.0\n'
+    printf '  OS DISCOVERY v0.1.1\n'
     printf '%b\n' "${RESET}"
     printf '%s\n' '----------------------------------------'
 }
