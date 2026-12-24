@@ -50,7 +50,26 @@ elif command -v getprop >/dev/null 2>&1; then
     WIFI_IFACE="$(getprop wifi.interface 2>/dev/null || true)"
 fi
 
-if [ -n "$WIFI_IFACE" ] && printf '%s' "$WIFI_IFACE" | grep -qE '^[a-zA-Z0-9_.:-]+
+if [ -n "$WIFI_IFACE" ] && printf '%s' "$WIFI_IFACE" | grep -qE '^[a-zA-Z0-9_.:-]+$'; then
+    if run_ip link show dev "$WIFI_IFACE" >/dev/null 2>&1; then
+        IFACE="$WIFI_IFACE"
+    fi
+fi
+
+if [ -z "$IFACE" ]; then
+    for candidate in wlan0 wlan1; do
+        if run_ip link show dev "$candidate" 2>/dev/null | grep -qE 'state UP|<[^>]*UP'; then
+            IFACE="$candidate"
+            break
+        fi
+    done
+fi
+
+[ -n "$IFACE" ] || fail "No active Wi-Fi interface found. Connect to Wi-Fi first (Rish/Shizuku can provide Android network access)."
+
+ADDR_OUTPUT="$(run_ip -o -4 addr show dev "$IFACE" scope global || true)"
+CIDR="$(printf '%s\n' "$ADDR_OUTPUT" | awk '{for (i=1;i<=NF;i++) if ($i=="inet") {print $(i+1); exit}}')"
+[ -n "$CIDR" ] || fail "No IPv4 address found on $IFACE. Make sure Wi-Fi is connected and Rish/Shizuku is running."
 
 # Restrict discovery to RFC1918 private IPv4 ranges.
 case "$CIDR" in
