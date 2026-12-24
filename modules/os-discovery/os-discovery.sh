@@ -55,7 +55,7 @@ find_ipv4_interface() {
     for candidate in "$@"; do
         [ -n "$candidate" ] || continue
         output="$(run_ip -o -4 addr show dev "$candidate" scope global 2>/dev/null || true)"
-        if printf '%s\\n' "$output" | grep -qE '[[:space:]]inet[[:space:]]+[0-9]+\\.'; then
+        if printf '%s\n' "$output" | grep -qE '[[:space:]]inet[[:space:]]+[0-9]+\.'; then
             IFACE="$candidate"
             ADDR_OUTPUT="$output"
             return 0
@@ -75,7 +75,7 @@ fi
 
 [ -n "$IFACE" ] || fail "No active Wi-Fi interface with a global IPv4 address found. Check Wi-Fi and Rish/Shizuku permissions."
 
-CIDR="$(printf '%s\\n' "$ADDR_OUTPUT" | awk '{for (i=1;i<=NF;i++) if ($i=="inet") {print $(i+1); exit}}')"
+CIDR="$(printf '%s\n' "$ADDR_OUTPUT" | awk '{for (i=1;i<=NF;i++) if ($i=="inet") {print $(i+1); exit}}')"
 [ -n "$CIDR" ] || fail "No IPv4 address found on $IFACE. Make sure Wi-Fi is connected and Rish/Shizuku is running."
 
 # Restrict discovery to RFC1918 private IPv4 ranges.
