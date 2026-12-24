@@ -51,16 +51,10 @@ awk '
 
     instance = entry
     sub(/\._.*/, "", instance)
+    suffix = substr(entry, length(instance) + 1)
+    if (suffix ~ /^\._/) sub(/^\._/, "", suffix)
+    if (suffix == "") suffix = "(service announcement)"
 
-    suffix = entry
-    if (instance != entry) {
-        sub("^" instance, "", suffix)
-        sub(/^\._/, "", suffix)
-    } else {
-        suffix = "(service announcement)"
-    }
-
-    if (suffix == "") suffix = "(unknown service)"
     printf "%s\t%s\n", instance, suffix
 }
 ' "$RAW_FILE" > "$RESULT_FILE"
