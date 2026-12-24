@@ -138,14 +138,70 @@ if [ ! -s "$HOSTS_TSV" ]; then
 fi
 
 OUI_DB="$PREFIX/share/nmap/nmap-mac-prefixes"
+IEEE_DB_DIR="$PREFIX/share/lh2-hack-kit/ieee"
 
 lookup_vendor() {
     local mac="$1"
-    local prefix
-    prefix="$(printf '%s' "$mac" | tr -d ':' | cut -c1-6 | tr '[:lower:]' '[:upper:]')"
+    local hex prefix found db
+    hex="$(printf '%s' "$mac" | tr -d ':-' | tr '[:lower:]' '[:upper:]')"
+    prefix="$(printf '%s' "$hex" | cut -c1-6)"
     [ -n "$prefix" ] || return 1
-    [ -r "$OUI_DB" ] || return 1
-    awk -v p="$prefix" 'toupper($1) == p { $1=""; sub(/^[[:space:]]+/, ""); print; exit }' "$OUI_DB"
+
+    # First use the same compact OUI database as Nmap.
+    if [ -r "$OUI_DB" ]; then
+        found="$(awk -v p="$prefix" 'toupper($1) == p { $1=""; sub(/^[[:space:]]+/, ""); print; exit }' "$OUI_DB")"
+        if [ -n "$found" ]; then
+            printf '%s\\n' "$found"
+            return 0
+        fi
+    fi
+
+    # IEEE also assigns 28-bit (MA-M) and 36-bit (MA-S) blocks.
+    # Nmap's classic file only represents 24-bit MA-L assignments.
+    local ieee_files=()
+    for db in "$IEEE_DB_DIR"/*.csv; do
+        [ -f "$db" ] && ieee_files+=("$db")
+    done
+    [ "${#ieee_files[@]}" -gt 0 ] || return 1
+
+    awk -F '' -v mac="$hex" '
+    function csv_fields(line, fields,    i,c,n,quoted,value) {
+        n=1; quoted=0; value=""
+        for (i=1; i<=length(line); i++) {
+            c=substr(line,i,1)
+            if (c=="\\\"") {
+                if (quoted && substr(line,i+1,1)=="\\\"") {
+                    value=value "\\\""; i++
+                } else {
+                    quoted=!quoted
+                }
+            } else if (c=="," && !quoted) {
+                fields[n++]=value
+                value=""
+            } else {
+                value=value c
+            }
+        }
+        fields[n]=value
+        return n
+    }
+    FNR > 1 {
+        delete f
+        csv_fields($0, f)
+        assignment=toupper(f[2])
+        gsub(/[-:]/, "", assignment)
+        if (assignment ~ /^[0-9A-F]+$/ &&
+            (length(assignment)==6 || length(assignment)==7 || length(assignment)==9) &&
+            substr(mac,1,length(assignment))==assignment &&
+            length(assignment)>best_len) {
+            best_len=length(assignment)
+            best=f[3]
+            gsub(/^"|"$/, "", best)
+        }
+    }
+    END {
+        if (best!="") print best
+    }' "${ieee_files[@]}"
 }
 
 identify_os() {
