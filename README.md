@@ -13,6 +13,9 @@ Discovers active devices on the **private Wi-Fi subnet of the phone** and displa
 - MAC address, when Android/Nmap exposes it
 - Manufacturer, using the local Nmap database plus optional IEEE MA-L, MA-M and MA-S registries
 - Estimated operating system, when Nmap can obtain a usable fingerprint
+- Cached IPv4 neighbours from Android's Wi-Fi neighbour table, including their state (`STALE`, `REACHABLE`, etc.)
+
+Nmap-discovered devices are marked `ACTIVE`. Cached neighbours are listed separately and are not treated as confirmed online: a `STALE` entry only means Android has a cached neighbour record. Cached neighbours are not OS-fingerprinted.
 
 OS and manufacturer identification are best-effort. Devices may hide their hostname or MAC address, and OS fingerprinting may be unavailable on stock Android because it requires raw-packet privileges and enough TCP responses. The module reports unknown rather than inventing a result.
 
@@ -58,4 +61,4 @@ Shizuku is not required for basic local discovery. It does not automatically gra
 
 ## Project status
 
-Early development. Current module: **OS Discovery 0.1.1**.
+Early development. Current module: **OS Discovery 0.2.0**.
