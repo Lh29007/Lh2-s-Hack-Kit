@@ -166,9 +166,9 @@ lookup_vendor() {
         n=1; quoted=0; value=""
         for (i=1; i<=length(line); i++) {
             c=substr(line,i,1)
-            if (c=="\\\"") {
+            if (c == sprintf("%c", 34)) {
                 quoted=!quoted
-            } else if (c=="," && !quoted) {
+            if (c == sprintf("%c", 34)) {
                 fields[n++]=value
                 value=""
             } else {
