@@ -32,7 +32,14 @@ command -v ip >/dev/null 2>&1 || fail "iproute2 is missing. Run: pkg install ipr
 RISH_BIN="$(command -v rish 2>/dev/null || true)"
 run_ip() {
     if [ -n "$RISH_BIN" ]; then
-        "$RISH_BIN" -c "ip $*" 2>/dev/null
+        # Pass the command as a single string to Rish. Keep this helper
+        # limited to the fixed, internally supplied ip arguments used here.
+        local command="ip"
+        local arg
+        for arg in "$@"; do
+            command="$command $arg"
+        done
+        "$RISH_BIN" -c "$command" 2>/dev/null
     else
         ip "$@" 2>/dev/null
     fi
