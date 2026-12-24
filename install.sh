@@ -7,7 +7,7 @@ command -v pkg >/dev/null 2>&1 || {
 }
 
 printf '%s\n' "[*] Installing requirements..."
-pkg install -y nmap iproute2
+pkg install -y nmap iproute2 curl
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 chmod +x "$ROOT/lh2-hack-kit" "$ROOT/modules/os-discovery/os-discovery.sh"
