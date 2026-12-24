@@ -168,7 +168,7 @@ lookup_vendor() {
             c=substr(line,i,1)
             if (c == sprintf("%c", 34)) {
                 quoted=!quoted
-            if (c == sprintf("%c", 34)) {
+            } else if (c == "," && !quoted) {
                 fields[n++]=value
                 value=""
             } else {
