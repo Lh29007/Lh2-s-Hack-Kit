@@ -104,7 +104,7 @@ fi
 awk '
 function flush() {
     if (ip != "") {
-        print ip "\t" host "\t" mac "\t" vendor
+        print ip "|" host "|" mac "|" vendor
     }
 }
  /^Nmap scan report for / {
@@ -171,7 +171,7 @@ identify_os() {
 }
 
 count=0
-while IFS="$(printf '\t')" read -r ip_addr hostname mac vendor; do
+while IFS='|' read -r ip_addr hostname mac vendor; do
     [ -n "$ip_addr" ] || continue
     count=$((count + 1))
 
