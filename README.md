@@ -58,4 +58,4 @@ Shizuku is not required for basic local discovery. It does not automatically gra
 
 ## Project status
 
-Early development. Current module: **OS Discovery 0.1.0**.
+Early development. Current module: **OS Discovery 0.1.1**.
