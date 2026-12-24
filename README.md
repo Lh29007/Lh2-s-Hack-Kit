@@ -11,7 +11,7 @@ Discovers active devices on the **private Wi-Fi subnet of the phone** and displa
 - Local IPv4 address
 - Hostname, when advertised
 - MAC address, when Android/Nmap exposes it
-- Manufacturer, when the MAC prefix matches the local Nmap OUI database
+- Manufacturer, using the local Nmap database plus optional IEEE MA-L, MA-M and MA-S registries
 - Estimated operating system, when Nmap can obtain a usable fingerprint
 
 OS and manufacturer identification are best-effort. Devices may hide their hostname or MAC address, and OS fingerprinting may be unavailable on stock Android because it requires raw-packet privileges and enough TCP responses. The module reports unknown rather than inventing a result.
@@ -19,7 +19,7 @@ OS and manufacturer identification are best-effort. Devices may hide their hostn
 ## Requirements
 
 - Android with Termux
-- Termux packages: `nmap` and `iproute2`
+- Termux packages: `nmap`, `iproute2` and `curl`
 - Wi-Fi connection to the network you are authorized to inspect
 
 ## Install
@@ -33,6 +33,16 @@ git clone https://github.com/Lh29007/Lh2-s-Hack-Kit.git
 cd Lh2-s-Hack-Kit
 bash install.sh
 ```
+
+## Update manufacturer data (optional)
+
+The module works offline with Nmap's bundled OUI database. To add the official IEEE MA-L, MA-M and MA-S registries for more complete offline lookups, run this once while connected to the Internet:
+
+```sh
+bash ./modules/os-discovery/update-oui.sh
+```
+
+The downloaded registries are stored under Termux's shared data directory and reused offline. They are not written into Nmap's package files.
 
 ## Run
 
