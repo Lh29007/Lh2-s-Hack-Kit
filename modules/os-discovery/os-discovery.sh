@@ -157,7 +157,7 @@ lookup_vendor() {
     fi
 
     # IEEE also assigns 28-bit (MA-M) and 36-bit (MA-S) blocks.
-    # Nmap\047s classic file only represents 24-bit MA-L assignments.
+    # The classic Nmap file only represents 24-bit MA-L assignments.
     set -- "$IEEE_DB_DIR"/*.csv
     [ -f "$1" ] || return 1
 
@@ -179,7 +179,6 @@ lookup_vendor() {
         return n
     }
     FNR > 1 {
-        delete f
         csv_fields($0, f)
         assignment=toupper(f[2])
         gsub(/[-:]/, "", assignment)
