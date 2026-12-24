@@ -151,30 +151,23 @@ lookup_vendor() {
     if [ -r "$OUI_DB" ]; then
         found="$(awk -v p="$prefix" 'toupper($1) == p { $1=""; sub(/^[[:space:]]+/, ""); print; exit }' "$OUI_DB")"
         if [ -n "$found" ]; then
-            printf '%s\\n' "$found"
+            printf '%s\n' "$found"
             return 0
         fi
     fi
 
     # IEEE also assigns 28-bit (MA-M) and 36-bit (MA-S) blocks.
-    # Nmap's classic file only represents 24-bit MA-L assignments.
-    local ieee_files=()
-    for db in "$IEEE_DB_DIR"/*.csv; do
-        [ -f "$db" ] && ieee_files+=("$db")
-    done
-    [ "${#ieee_files[@]}" -gt 0 ] || return 1
+    # Nmap\047s classic file only represents 24-bit MA-L assignments.
+    set -- "$IEEE_DB_DIR"/*.csv
+    [ -f "$1" ] || return 1
 
-    awk -F '' -v mac="$hex" '
+    awk -v mac="$hex" '
     function csv_fields(line, fields,    i,c,n,quoted,value) {
         n=1; quoted=0; value=""
         for (i=1; i<=length(line); i++) {
             c=substr(line,i,1)
             if (c=="\\\"") {
-                if (quoted && substr(line,i+1,1)=="\\\"") {
-                    value=value "\\\""; i++
-                } else {
-                    quoted=!quoted
-                }
+                quoted=!quoted
             } else if (c=="," && !quoted) {
                 fields[n++]=value
                 value=""
@@ -196,12 +189,11 @@ lookup_vendor() {
             length(assignment)>best_len) {
             best_len=length(assignment)
             best=f[3]
-            gsub(/^"|"$/, "", best)
         }
     }
     END {
         if (best!="") print best
-    }' "${ieee_files[@]}"
+    }' "$@"
 }
 
 identify_os() {
