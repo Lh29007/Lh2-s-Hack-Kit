@@ -68,7 +68,7 @@ DISCOVERY_OUT="$TMP_DIR/discovery.txt"
 HOSTS_TSV="$TMP_DIR/hosts.tsv"
 
 printf '%s\n' '[*] Discovering active devices...'
-if ! nmap -sn -R -n "$CIDR" -oN "$DISCOVERY_OUT" >/dev/null 2>&1; then
+if ! nmap -sn -R "$CIDR" -oN "$DISCOVERY_OUT" >/dev/null 2>&1; then
     # Retry with DNS resolution enabled; some Nmap builds handle -R differently.
     nmap -sn -R "$CIDR" -oN "$DISCOVERY_OUT" >/dev/null 2>&1 ||
         fail "Nmap discovery failed. Check your Wi-Fi connection and permissions."
