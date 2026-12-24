@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # LH2's Hack Kit - OS Discovery
-# Version: 0.1.1
+# Version: 0.2.0
 # Scope: IPv4 private subnet of the connected Wi-Fi only.
 
 set -u
@@ -14,7 +14,7 @@ RESET='\033[0m'
 banner() {
     printf '%b\n' "${CYAN}"
     printf '  LH2\047s HACK KIT\n'
-    printf '  OS DISCOVERY v0.1.1\n'
+    printf '  OS DISCOVERY v0.2.0\n'
     printf '%b\n' "${RESET}"
     printf '%s\n' '----------------------------------------'
 }
@@ -111,7 +111,7 @@ fi
 awk '
 function flush() {
     if (ip != "") {
-        print ip "|" host "|" mac "|" vendor
+        print ip "|" host "|" mac "|" vendor "|ACTIVE"
     }
 }
  /^Nmap scan report for / {
@@ -139,8 +139,58 @@ function flush() {
  END { flush() }
 ' "$DISCOVERY_OUT" > "$HOSTS_TSV"
 
+# Merge cached IPv4 neighbours from this Wi-Fi interface. These are NOT
+# treated as confirmed online: only Nmap results receive ACTIVE status.
+# Restrict additions to the same private subnet discovered above.
+ip_to_int() {
+    local a b c d
+    IFS=. read -r a b c d <<EOF
+$1
+EOF
+    [[ "$a$b$c$d" =~ ^[0-9]+$ ]] || return 1
+    printf '%u\n' "$(( (10#$a << 24) | (10#$b << 16) | (10#$c << 8) | 10#$d ))"
+}
+
+ip_in_cidr() {
+    local target="$1" network="\${CIDR%/*}" prefix="\${CIDR#*/}"
+    local target_num network_num mask
+    [[ "$target" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
+    [[ "$prefix" =~ ^[0-9]+$ ]] && (( prefix >= 0 && prefix <= 32 )) || return 1
+    target_num="$(ip_to_int "$target")" || return 1
+    network_num="$(ip_to_int "$network")" || return 1
+    if (( prefix == 0 )); then
+        mask=0
+    else
+        mask=$(( (0xFFFFFFFF << (32 - prefix)) & 0xFFFFFFFF ))
+    fi
+    (( (target_num & mask) == (network_num & mask) ))
+}
+
+NEIGHBOURS="$(run_ip neigh show dev "$IFACE" || true)"
+while IFS= read -r neighbour_line; do
+    [ -n "$neighbour_line" ] || continue
+    neighbour_ip="$(printf '%s\n' "$neighbour_line" | awk '{print $1}')"
+    ip_in_cidr "$neighbour_ip" || continue
+
+    neighbour_state="$(printf '%s\n' "$neighbour_line" | awk '{print $NF}')"
+    case "$neighbour_state" in
+        REACHABLE|STALE|DELAY|PROBE|PERMANENT|NOARP) ;;
+        *) continue ;;
+    esac
+
+    # Do not duplicate devices already discovered by Nmap.
+    if awk -F'|' -v ip="$neighbour_ip" '$1 == ip { found=1 } END { exit !found }' "$HOSTS_TSV"; then
+        continue
+    fi
+
+    neighbour_mac="$(printf '%s\n' "$neighbour_line" | awk '{for (i=1;i<=NF;i++) if ($i=="lladdr") {print $(i+1); exit}}')"
+    printf '%s|%s|%s|Unknown|NEIGHBOUR_%s\n' "$neighbour_ip" "" "$neighbour_mac" "$neighbour_state" >> "$HOSTS_TSV"
+done <<EOF
+$NEIGHBOURS
+EOF
+
 if [ ! -s "$HOSTS_TSV" ]; then
-    printf '%b[!] No active devices found.%b\n' "$YELLOW" "$RESET"
+    printf '%b[!] No active devices or cached neighbours found.%b\n' "$YELLOW" "$RESET"
     exit 0
 fi
 
@@ -225,14 +275,21 @@ identify_os() {
 }
 
 count=0
-while IFS='|' read -r ip_addr hostname mac vendor; do
+active_count=0
+neighbour_count=0
+while IFS='|' read -r ip_addr hostname mac vendor status; do
     [ -n "$ip_addr" ] || continue
     count=$((count + 1))
 
-    # If Nmap could not expose the MAC, consult Android's neighbour table.
-    if [ -z "$mac" ]; then
-        neighbour="$(run_ip neigh show "$ip_addr" dev "$IFACE" 2>/dev/null || true)"
-        mac="$(printf '%s\n' "$neighbour" | awk '{for (i=1;i<=NF;i++) if ($i=="lladdr") {print $(i+1); exit}}')"
+    if [ "$status" = "ACTIVE" ]; then
+        active_count=$((active_count + 1))
+        # If Nmap could not expose the MAC, consult Android's neighbour table.
+        if [ -z "$mac" ]; then
+            neighbour="$(run_ip neigh show "$ip_addr" dev "$IFACE" 2>/dev/null || true)"
+            mac="$(printf '%s\n' "$neighbour" | awk '{for (i=1;i<=NF;i++) if ($i=="lladdr") {print $(i+1); exit}}')"
+        fi
+    else
+        neighbour_count=$((neighbour_count + 1))
     fi
 
     if [ -n "$mac" ] && [ "$vendor" = "Unknown" ]; then
@@ -242,9 +299,14 @@ while IFS='|' read -r ip_addr hostname mac vendor; do
 
     [ -n "$hostname" ] || hostname="Not advertised"
     [ -n "$mac" ] || mac="Unavailable"
-    os_name="$(identify_os "$ip_addr")"
+    if [ "$status" = "ACTIVE" ]; then
+        os_name="$(identify_os "$ip_addr")"
+    else
+        os_name="Not fingerprinted (cached neighbour)"
+    fi
 
     printf '\n%bDEVICE %02d%b\n' "$CYAN" "$count" "$RESET"
+    printf '  Status       : %s\n' "$status"
     printf '  IP           : %s\n' "$ip_addr"
     printf '  Hostname     : %s\n' "$hostname"
     printf '  MAC          : %s\n' "$mac"
@@ -253,5 +315,8 @@ while IFS='|' read -r ip_addr hostname mac vendor; do
     printf '%s\n' '----------------------------------------'
 done < "$HOSTS_TSV"
 
-printf '\n%b[+] Discovery complete.%b Found %d device(s).\n' "$GREEN" "$RESET" "$count"
+printf '\n%b[+] Discovery complete.%b %d total entries.\n' "$GREEN" "$RESET" "$count"
+printf '  Nmap active  : %d\n' "$active_count"
+printf '  Cached peers : %d (not confirmed online)\n' "$neighbour_count"
+printf '%b[i] STALE entries are cached neighbour records, not proof that a device is online.%b\n' "$YELLOW" "$RESET"
 printf '%b[i] OS names and manufacturers are estimates; unknown is better than a guess.%b\n' "$YELLOW" "$RESET"
