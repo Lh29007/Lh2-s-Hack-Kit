@@ -1,0 +1,11 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -u
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+MODULE="$ROOT/modules/os-discovery/os-discovery.sh"
+
+if [ ! -f "$MODULE" ]; then
+    printf '%s\n' "[!] OS Discovery module not found: $MODULE" >&2
+    exit 1
+fi
+
+exec bash "$MODULE" "$@"
