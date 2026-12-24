@@ -40,8 +40,8 @@ run_ip() {
 
 banner
 
-# Prefer Android's configured Wi-Fi interface, then the usual client WLAN names.
-# Do not use ro.vendor.wifi.sap.interface: ap0 is commonly the hotspot interface.
+# Detect the Wi-Fi interface using its global IPv4 address first.
+# On some Android builds, Rish can read addresses but "ip link" is denied.
 IFACE=""
 WIFI_IFACE=""
 if [ -n "$RISH_BIN" ]; then
@@ -50,25 +50,32 @@ elif command -v getprop >/dev/null 2>&1; then
     WIFI_IFACE="$(getprop wifi.interface 2>/dev/null || true)"
 fi
 
+find_ipv4_interface() {
+    local candidate output
+    for candidate in "$@"; do
+        [ -n "$candidate" ] || continue
+        output="$(run_ip -o -4 addr show dev "$candidate" scope global 2>/dev/null || true)"
+        if printf '%s\\n' "$output" | grep -qE '[[:space:]]inet[[:space:]]+[0-9]+\\.'; then
+            IFACE="$candidate"
+            ADDR_OUTPUT="$output"
+            return 0
+        fi
+    done
+    return 1
+}
+
+ADDR_OUTPUT=""
 if [ -n "$WIFI_IFACE" ] && printf '%s' "$WIFI_IFACE" | grep -qE '^[a-zA-Z0-9_.:-]+$'; then
-    if run_ip link show dev "$WIFI_IFACE" >/dev/null 2>&1; then
-        IFACE="$WIFI_IFACE"
-    fi
+    find_ipv4_interface "$WIFI_IFACE" || true
 fi
 
 if [ -z "$IFACE" ]; then
-    for candidate in wlan0 wlan1; do
-        if run_ip link show dev "$candidate" 2>/dev/null | grep -qE 'state UP|<[^>]*UP'; then
-            IFACE="$candidate"
-            break
-        fi
-    done
+    find_ipv4_interface wlan0 wlan1 || true
 fi
 
-[ -n "$IFACE" ] || fail "No active Wi-Fi interface found. Connect to Wi-Fi first (Rish/Shizuku can provide Android network access)."
+[ -n "$IFACE" ] || fail "No active Wi-Fi interface with a global IPv4 address found. Check Wi-Fi and Rish/Shizuku permissions."
 
-ADDR_OUTPUT="$(run_ip -o -4 addr show dev "$IFACE" scope global || true)"
-CIDR="$(printf '%s\n' "$ADDR_OUTPUT" | awk '{for (i=1;i<=NF;i++) if ($i=="inet") {print $(i+1); exit}}')"
+CIDR="$(printf '%s\\n' "$ADDR_OUTPUT" | awk '{for (i=1;i<=NF;i++) if ($i=="inet") {print $(i+1); exit}}')"
 [ -n "$CIDR" ] || fail "No IPv4 address found on $IFACE. Make sure Wi-Fi is connected and Rish/Shizuku is running."
 
 # Restrict discovery to RFC1918 private IPv4 ranges.
