@@ -1,10 +1,31 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -u
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-MODULE="$ROOT/modules/os-discovery/os-discovery.sh"
+
+case "${1:-}" in
+    services|service|mdns)
+        MODULE="$ROOT/modules/service-discovery/service-discovery.sh"
+        shift
+        ;;
+    ''|os|discovery)
+        MODULE="$ROOT/modules/os-discovery/os-discovery.sh"
+        [ "$#" -gt 0 ] && shift
+        ;;
+    -h|--help|help)
+        printf '%s\n' "Usage: $0 [os|services] [duration-seconds]"
+        printf '%s\n' "  os        Discover active devices (default)"
+        printf '%s\n' "  services  Discover mDNS/DNS-SD services"
+        exit 0
+        ;;
+    *)
+        printf '%s\n' "[!] Unknown module: $1" >&2
+        printf '%s\n' "Usage: $0 [os|services] [duration-seconds]" >&2
+        exit 2
+        ;;
+esac
 
 if [ ! -f "$MODULE" ]; then
-    printf '%s\n' "[!] OS Discovery module not found: $MODULE" >&2
+    printf '%s\n' "[!] Module not found: $MODULE" >&2
     exit 1
 fi
 
