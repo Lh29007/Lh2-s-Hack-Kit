@@ -152,7 +152,7 @@ EOF
 }
 
 ip_in_cidr() {
-    local target="$1" network="\${CIDR%/*}" prefix="\${CIDR#*/}"
+    local target="$1" network="${CIDR%/*}" prefix="${CIDR#*/}"
     local target_num network_num mask
     [[ "$target" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
     [[ "$prefix" =~ ^[0-9]+$ ]] && (( prefix >= 0 && prefix <= 32 )) || return 1
